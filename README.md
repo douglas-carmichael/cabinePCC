@@ -18,7 +18,7 @@ English | Français
 
 ## How it stands to Cabine and to metroSystem
 
-- **Cabine** is the other end of the link, and has no public repository at this writing. The wire the
+- **[Cabine](https://github.com/douglas-carmichael/Cabine)** is the other end of the link. The wire the
   two speak is set out in [docs/cabine-link.md](docs/cabine-link.md), and that page is the contract
   between them: anything that speaks it can be a cab. The headless tool has scripted cabs of its own, so
   the PCC can be seen at work without a Cabine:
