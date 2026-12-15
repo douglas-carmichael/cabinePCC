@@ -33,12 +33,15 @@ they show neither the Mac's name nor its user's, and with a terminal opened on t
 
 ```sh
 open -n CabinePCC.app --args -pcc.lan NO -pcc.name "PCC LIGNE 21" -node PCCVL1 -user OPERATOR \
-     -dcl "MONITOR LINE"
+     -pcc.line 21 -dcl "MONITOR LINE"
 open -n CabinePCC.app --args -pcc.lan NO -pcc.name "PCC LIGNE 21" -node PCCVL1 -user OPERATOR \
-     -AppleLanguages "(fr)"
+     -pcc.line 21 -AppleLanguages "(fr)"
+Cabine --pcc-test --pcc 127.0.0.1:5289 --station 2 --seed 21       # the cab, in Cabine's build
 ```
 
-Each window was then photographed with `screencapture -l`, once the cab was under way.
+`-pcc.line 21` puts the PCC on Ligne 21 whatever line it was last left on. Each window was then
+photographed with `screencapture -o -l`, once the cab was under way. A launch with windows writes their
+frames to the app's preferences: export them before and import them after.
 
 The samples of [dcl.md](dcl.md) are what the terminal shows, character for character, made by the
 headless tool: that page is not written by hand, and
