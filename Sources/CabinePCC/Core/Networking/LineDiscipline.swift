@@ -42,6 +42,9 @@ final class LineDiscipline {
     init(dcl: DCLEngine, write: @escaping (String) -> Void) {
         self.dcl = dcl
         self.write = write
+        // The engine wipes the screen when the language changes: the
+        // command line being typed is then written again after the prompt.
+        dcl.redrawInputLine = { [weak self] in self?.redraw() }
     }
 
     // MARK: -- Entry point

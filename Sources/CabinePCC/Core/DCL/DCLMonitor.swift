@@ -129,6 +129,7 @@ extension DCLEngine {
         // to the prompt; the panel owns its own alternate-screen state.
         if dclixWantsKeystrokes {
             dclixAbort()
+            settleRelogin()
             out(prompt)
             return
         }

@@ -287,6 +287,7 @@ extension DCLEngine {
         if !result.raw.isEmpty { outRaw(result.raw) }
         guard result.finished else { return }
         liveActive = false
+        settleRelogin()
         if !result.message.isEmpty { out(result.message) }
         out(prompt)
     }

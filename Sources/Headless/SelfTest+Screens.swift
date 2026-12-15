@@ -298,6 +298,113 @@ extension SelfTest {
         check("CTRL/Z leaves the form", leave())
     }
 
+    // MARK: -- a change of language under what the terminal shows
+
+    /// The operator changes language at the Dispatcher while a terminal
+    /// shows something. Whatever that is, the terminal must be wiped and
+    /// drawn again in the new language: at the prompt, the login block
+    /// and the command line being typed; under a display, the display
+    /// painted whole, and the shell's own screen logged in again for when
+    /// the display is left.
+    func testLanguageSwitch() async {
+        section("A change of language: the terminal is wiped and drawn again")
+        let english = "Control centre of the Cabine cabs", french = "Poste de commande des cabines Cabine"
+        /// Changes the language as the Dispatcher's switch does, and gives
+        /// the session the time to draw again.
+        func switchLanguage(_ language: Lang) async {
+            node.language.current = language
+            await Headless.sleep(0.15)
+        }
+        /// The last row of the screen with anything on it.
+        func lastRow() -> String {
+            terminal.screen.lines.last { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+        }
+        /// Whether anything of a login block, of either language, is on the screen.
+        func loginBlock(_ frame: String) -> Bool {
+            frame.contains(english) || frame.contains(french) || frame.contains("HELP HINTS") || frame.contains("x86-64")
+        }
+        /// Whether the shell's screen is logged in afresh in one language, with nothing of the other's.
+        func loggedIn(_ frame: String, in language: Lang) -> Bool {
+            frame.contains(language == .fr ? french : english) && !frame.contains(language == .fr ? english : french)
+        }
+
+        // At the prompt: what a command printed is above it, and a command line is half typed.
+        await expect("SHOW SYMBOL PCC$LANGUAGE", has: ["EN"], "the session is in English")
+        terminal.type("SHOW LI")
+        await switchLanguage(.fr)
+        var frame = terminal.frame
+        check("at the prompt the screen is wiped and the login block drawn again, in French",
+              loggedIn(frame, in: .fr) && !frame.contains("PCC$LANGUAGE"), frame)
+        check("the command line being typed is back after the prompt", lastRow().trimmingCharacters(in: .whitespaces) == "$ SHOW LI", lastRow())
+        terminal.type("GNE")
+        terminal.keys(HeadlessTerminal.enter)
+        _ = await wait(3) { self.terminal.engine.transcript.contains("$ SHOW LIGNE\n") && self.terminal.engine.transcript.hasSuffix(self.terminal.engine.prompt) }
+        check("and is carried out as it was typed", terminal.engine.transcript.contains("$ SHOW LIGNE\n") && terminal.engine.transcript.contains("Ligne d'essai")
+            && !terminal.engine.transcript.contains("%CLI-W-IVKEYW"), terminal.engine.transcript)
+
+        // Under one of the PCC's monitors.
+        frame = await show("MONITOR LIGNE")
+        await switchLanguage(.en)
+        frame = terminal.frame
+        check("under MONITOR LIGNE the display keeps the screen, its cursor hidden",
+              terminal.engine.liveActive && terminal.screen.onAlternate && terminal.screen.cursorHidden)
+        check("and is painted whole in English: nothing of the French frame or of a login block is left",
+              frame.contains("LINE MONITOR") && frame.contains("Ctrl/Z Exit") && !frame.contains("MONITEUR DE LIGNE") && !frame.contains("Quitter")
+              && !loginBlock(frame) && !frame.contains("$ "), frame)
+        check("CTRL/Z leaves it", leave())
+        frame = terminal.frame
+        check("to a shell logged in again in English, which says so of the monitor in English",
+              loggedIn(frame, in: .en) && !frame.contains("$ MONITOR LIGNE") && frame.contains("LINE MONITOR exited") && lastRow().hasPrefix("$"), frame)
+
+        // Under a form.
+        frame = await show("RUN RAME_DIR")
+        await switchLanguage(.fr)
+        frame = terminal.frame
+        check("under RUN RAME_DIR the form is painted whole in French",
+              terminal.engine.liveActive && terminal.screen.onAlternate && terminal.screen.cursorHidden
+              && frame.contains("RAMES ET CABINES") && frame.contains("R Retenir") && !frame.contains("TRAINS AND CABS") && !loginBlock(frame), frame)
+        check("CTRL/Z leaves the form", leave())
+        check("to a shell logged in again in French", loggedIn(terminal.frame, in: .fr), terminal.frame)
+
+        // Under a class of the system's own MONITOR, which is English in both languages.
+        frame = await show("MONITOR SYSTEM")
+        await switchLanguage(.en)
+        frame = terminal.frame
+        check("under MONITOR SYSTEM the class is drawn again on a clean screen",
+              terminal.engine.liveActive && terminal.screen.onAlternate && terminal.screen.lines[0].contains("Monitor Utility")
+              && terminal.screen.lines[23].contains("Elapsed") && !loginBlock(frame), frame)
+        terminal.keys(HeadlessTerminal.controlY)
+        check("CTRL/Y interrupts it, to a shell logged in again in English",
+              !terminal.engine.liveActive && !terminal.screen.onAlternate && loggedIn(terminal.frame, in: .en)
+              && terminal.frame.contains("%MONITOR-I-INTERRUPT"), terminal.frame)
+
+        // Under the screen editor, with text in it.
+        frame = await show("EDIT LANGUE.TXT")
+        terminal.type("un texte en cours")
+        await Headless.sleep(0.1)
+        await switchLanguage(.fr)
+        frame = terminal.frame
+        check("under the screen editor the editor is drawn again, with its text",
+              terminal.engine.liveActive && terminal.screen.onAlternate && terminal.screen.lines[0].contains("EDT  LANGUE.TXT")
+              && frame.contains("un texte en cours") && frame.contains("^Z/^X save") && !loginBlock(frame), frame)
+        terminal.keys(HeadlessTerminal.controlY)
+        await Headless.sleep(0.1)
+        check("CTRL/Y leaves it, to a shell logged in again in French",
+              !terminal.engine.liveActive && !terminal.screen.onAlternate && loggedIn(terminal.frame, in: .fr), terminal.frame)
+
+        // Under a panel of the system manager's, which paints itself: it is left as it stands.
+        frame = await show("SYSMGR")
+        let panel = terminal.frame
+        await switchLanguage(.en)
+        check("under a SYSMGR panel the panel is left as it stands",
+              terminal.engine.liveActive && terminal.screen.onAlternate && terminal.frame == panel && !loginBlock(terminal.frame), terminal.frame)
+        terminal.keys(HeadlessTerminal.controlY)
+        await Headless.sleep(0.1)
+        check("and when it closes the shell is logged in again in English",
+              !terminal.engine.liveActive && !terminal.screen.onAlternate && loggedIn(terminal.frame, in: .en) && lastRow().hasPrefix("$"), terminal.frame)
+        await setLanguage(.en)
+    }
+
     /// With no cab in service, the library form puts the PCC on a line.
     func formChangesLine(to id: String, named name: String) async {
         var frame = await show("RUN LIGNE_DIR")

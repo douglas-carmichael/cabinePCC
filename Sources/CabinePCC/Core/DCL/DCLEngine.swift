@@ -333,30 +333,85 @@ final class DCLEngine: ObservableObject {
             }
             out(prompt)
         }
-        // Subscribe to language changes so the banner and splash repaint
-        // in the new language when the operator hits `L` in the control
-        // panel. Without this the login block stays in whichever language
-        // was active at attach() time even after the rest of the UI
-        // switches.
+        // Subscribe to language changes so the terminal is wiped and drawn
+        // again in the new language when the operator hits `L` in the
+        // control panel. Without this the login block, or the display
+        // that has the screen, stays in whichever language was active
+        // when it was drawn even after the rest of the UI switches.
         languageCancellable?.cancel()
         languageCancellable = language?.$current
             .dropFirst()
             .sink { [weak self] _ in
-                Task { @MainActor in self?.reloginForLanguageChange() }
+                Task { @MainActor in self?.redrawForLanguageChange() }
             }
     }
 
     private var languageCancellable: AnyCancellable?
 
-    /// Wipe the terminal and re-emit the banner / splash / prompt so the
-    /// login block reflects the currently-selected language. Triggered by
-    /// the @Published subscription on AppLanguage.current.
-    private func reloginForLanguageChange() {
+    /// Set by the session's line discipline: writes the prompt again, in
+    /// place, with whatever has been typed after it. For when the engine
+    /// has wiped the screen under a command line that was being typed.
+    var redrawInputLine: (() -> Void)?
+
+    /// True from a change of language under a DCLix panel until the panel
+    /// closes: the shell's screen is still to be logged in again.
+    var reloginOwed = false
+
+    /// The operator has changed language: the terminal is wiped and drawn
+    /// again in the new one, whatever it shows. Triggered by the
+    /// @Published subscription on AppLanguage.current.
+    ///
+    /// At the prompt that is the login block and the prompt, with the
+    /// command line being typed, if there is one. Under a display that
+    /// has the screen (a monitor, a form, the screen editor) it is both
+    /// screens: the shell's own, which comes back when the display is
+    /// left, logs in again, and the display is wiped and painted whole,
+    /// not only in the rows the new language changes.
+    func redrawForLanguageChange() {
+        guard !loggedOut else { return }
+        // A DCLix panel paints itself, and only at its own keys: it is
+        // left as it stands, and the shell logs in again when it closes.
+        if dclixWantsKeystrokes {
+            reloginOwed = true
+            return
+        }
+        guard liveActive else {
+            printLoginBlock()
+            out(prompt)
+            redrawInputLine?()
+            return
+        }
+        outRaw("\u{1B}[?1049l")
+        printLoginBlock()
+        outRaw("\u{1B}[?1049h\u{1B}[2J\u{1B}[H")
+        switch liveMode {
+        case .screenEditor:
+            refreshScreenEditor()
+        case .monitor, .form:
+            // The cursor a pasteboard hid stays hidden.
+            if isPasteboardActive { outRaw("\u{1B}[?25l") }
+            repaintPasteboard()
+        case .none:
+            break
+        }
+    }
+
+    /// Wipes the shell's screen and logs in again on it: the banner and
+    /// the product's splash, in the session's language as it now is.
+    private func printLoginBlock() {
         transcript = ""
         outRaw("\u{1B}[2J\u{1B}[H")
         out(banner())
         out(lpdSplash())
-        out(prompt)
+    }
+
+    /// Logs the shell in again if a change of language under a DCLix
+    /// panel left that owing. Called when the panel has closed and the
+    /// shell's screen is back, before the prompt.
+    func settleRelogin() {
+        guard reloginOwed else { return }
+        reloginOwed = false
+        printLoginBlock()
     }
 
     // MARK: -- output sink

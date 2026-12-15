@@ -169,6 +169,15 @@ editor. While one does, `LineDiscipline` sends keys to it instead of the command
 `paint(_:)`, which writes only the rows that changed. They are the same code in a window and over
 telnet.
 
+**A change of language** reaches every session through its subscription to `AppLanguage.current`, and
+`redrawForLanguageChange()` wipes the terminal and draws it again in the new language, whatever it shows.
+At the prompt that is the login block and the prompt, with the command line being typed after it
+(`redrawInputLine`, which the line discipline sets). Under a monitor, a form or the screen editor it is
+both screens: the shell's own, which comes back when the display is left, logs in again, and the display
+is wiped and painted whole, not only in the rows the new language changes. A panel of DCLix's paints
+itself, at its own keys: it is left as it stands, and the shell logs in again when it closes
+(`reloginOwed`).
+
 **The rule of the shell**, which is metroSystem's: every documented verb is in `SELFTEST` and in the
 `HELP` library. To add one, add a case to `DCLEngine.execute()`, write it in the right `DCL*.swift`, add
 it to `selfTestLines` in `DCLHelp.swift`, and add its topic to `DCLHelpText.swift`. If it gives the
@@ -304,11 +313,12 @@ the user's store was neither made nor touched. `--verbose` prints what each comm
 | The same desk in French: the gated words, the messages | 49 |
 | A frame of each monitor, in both languages | 47 |
 | The two forms: finding, the pages, every order asked and carried out | 41 |
+| A change of language under the prompt, a monitor, a form, the screen editor and a DCLix panel | 17 |
 | The cab leaves; `SET PCC`; the line changes, by command and on the form | 27 |
 | The DCL over telnet | 4 |
 | Nothing of the user's is touched | 3 |
 
-370 checks at this writing. Each order is checked three ways: what the command printed, what the engine's
+387 checks at this writing. Each order is checked three ways: what the command printed, what the engine's
 snapshot then held, and, for a cab, what the scripted cab received on the wire.
 
 It does not check the windows. Nothing in it draws a SwiftUI view or reads a real terminal window: the

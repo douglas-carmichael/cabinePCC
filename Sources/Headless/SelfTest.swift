@@ -133,6 +133,7 @@ final class SelfTest {
         await testFrench()
         await testMonitors()
         await testForms()
+        await testLanguageSwitch()
         await testLineChange()
         await testTelnet()
 

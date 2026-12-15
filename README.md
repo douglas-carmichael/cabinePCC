@@ -146,8 +146,9 @@ cabinepcc-headless --dcl "SHOW LINES" --dcl "MONITOR LINE"
   a Mac with nobody at it, or beside a Cabine on the same Mac.
 - `--selftest` runs the DCL's `SELFTEST` in both languages, then a PCC for scripted cabs over loopback,
   and checks verb by verb that the DCL reads and orders the engine, that every alarm is raised and
-  returns to normal, and that every monitor and form draws: 370 checks at this writing. Its exit status
-  is 0 when every one passes. It touches nothing of the user's. It does not check the windows.
+  returns to normal, that every monitor and form draws, and that a change of language draws the terminal
+  again: 387 checks at this writing. Its exit status is 0 when every one passes. It touches nothing of
+  the user's. It does not check the windows.
 - `--dcl` carries out commands against a fresh node and prints what a terminal would show; a command
   that takes over the screen prints one frame of it. The samples in the documentation are made with it:
   `Scripts/makedocs.sh` runs it for each of them and makes [docs/dcl.md](docs/dcl.md) from what it
